@@ -150,6 +150,21 @@ def _build_parser() -> argparse.ArgumentParser:
     dsp.add_argument("--csv", action="store_true", help="also write CSV copies")
     dsp.set_defaults(func=_cmd_dataset_publish)
 
+    # zk (verifiable governance)
+    zkm = sub.add_parser("zk", help="verifiable governance (zero-knowledge ballots)")
+    zk_sub = zkm.add_subparsers(dest="zk_command", required=True)
+
+    ze = zk_sub.add_parser("eligibility", help="export an eligible-voter set for ZK ballots")
+    ze.add_argument("--panel", required=True, help="panel or vote-level parquet")
+    ze.add_argument("--unit", default="unit_id", help="voter identity column")
+    ze.add_argument("--weight", default=None, help="voting-power column (omit for one-person-one-vote)")
+    ze.add_argument("--election-id", required=True, help="election identifier baked into the nullifier")
+    ze.add_argument("--min-weight", type=float, default=0.0, help="drop units below this weight")
+    ze.add_argument("--weight-scale", type=float, default=1.0, help="multiply weights before rounding to credits")
+    ze.add_argument("--aggregate", default="sum", choices=["sum", "max", "mean", "first", "last"])
+    ze.add_argument("--out", required=True, help="output JSON path (feed to zk/scripts/build_registry.js)")
+    ze.set_defaults(func=_cmd_zk_eligibility)
+
     # reproduce
     repro = sub.add_parser("reproduce", help="run a paper reproduction")
     repro_sub = repro.add_subparsers(dest="study", required=True)
@@ -435,6 +450,32 @@ def _cmd_dataset_publish(args: argparse.Namespace) -> int:
     print(f"published dataset -> {args.out} (version {manifest['version']})")
     for sub, files in manifest["files"].items():
         print(f"  {sub}: {len(files)} files")
+    return 0
+
+
+def _cmd_zk_eligibility(args: argparse.Namespace) -> int:
+    import polars as pl
+
+    from onchaingov.zk import build_eligibility, write_eligibility
+
+    df = pl.read_parquet(args.panel)
+    eligibility = build_eligibility(
+        df,
+        election_id=args.election_id,
+        unit=args.unit,
+        weight=args.weight,
+        min_weight=args.min_weight,
+        weight_scale=args.weight_scale,
+        aggregate=args.aggregate,
+    )
+    path = write_eligibility(eligibility, args.out)
+    c = eligibility.concentration
+    print(f"eligible set: {len(eligibility.members)} members, total weight {eligibility.total_weight} -> {path}")
+    print(
+        "concentration:"
+        f" gini={c['gini']:.3f} herfindahl={c['herfindahl']:.4f}"
+        f" top10%={c['top_share']:.3f} effective_n={c['effective_share_count']:.2f}"
+    )
     return 0
 
 

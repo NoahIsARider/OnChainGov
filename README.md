@@ -12,6 +12,7 @@ Open-source, end-to-end research toolchain for DAO/Web3 governance — from raw 
 - **Causal inference templates**: DID, PSM-DID, placebo tests (in-time / in-space), event study
 - **Panel data export**: Parquet / CSV + paper-quality charts
 - **Reproduction library**: JOM 2025 Steemit study reproduction (v2)
+- **Verifiable governance** (`zk/`): anonymous Groth16 ballots with anti-Sybil nullifiers, an on-chain verifier, and one-person-one-vote / token-weighted / quadratic tally modes
 
 
 
@@ -33,7 +34,31 @@ onchaingov indicators --data-dir data/raw --out data/indicators
 # Build a panel and run DID
 onchaingov panel --unit user --time week --out data/panels
 onchaingov did --panel data/panels/panel.parquet --treatment treated --outcome outcome_activity
+
+# Export an eligible-voter set for zero-knowledge ballots
+onchaingov zk eligibility --panel data/panels/panel.parquet \
+  --unit unit_id --weight voting_power --election-id ens-2026-q3 \
+  --out zk/build/eligible.json
 ```
+
+## Verifiable governance
+
+Everything above measures governance after the fact. [`zk/`](zk/README.md) is the
+write side: it turns an eligible-voter set into anonymous Groth16 ballots
+(circom + snarkjs), deploys an on-chain verifier, and enforces one-person-one-vote
+with a spent-nullifier set rather than a trusted allow-list. The tally rule is a
+separate, explicit choice — one-person-one-vote, token-weighted, or quadratic,
+optionally with a delegate cap — which is what makes the concentration numbers in
+the panel data actionable rather than merely descriptive.
+
+```bash
+cd zk && npm install && npm run pipeline
+```
+
+On a synthetic plutocratic holder set (one whale holding 81% of credits) the
+rules produce different governments: `against` under one-person-one-vote, `for`
+under token weighting, `for` under quadratic weighting, and back to `against`
+once a delegate cap is applied. See [`reports/tally-modes.md`](zk/reports/tally-modes.md).
 
 ## Documentation
 
