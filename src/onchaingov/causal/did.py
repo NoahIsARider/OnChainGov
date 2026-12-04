@@ -104,6 +104,14 @@ def validate_did_panel(
     if not df[outcome].dtype.is_numeric() or not df[outcome].cast(pl.Float64).is_finite().all():
         raise ValueError(f"DID outcome {outcome!r} must contain finite numeric values")
 
+    assignments = df.select(unit_id, treatment).unique()[unit_id]
+    changing_units = assignments.filter(assignments.is_duplicated()).n_unique()
+    if changing_units:
+        raise ValueError(
+            f"DID group indicator {treatment!r} changes within "
+            f"{changing_units} unit(s)"
+        )
+
     groups = set(df.select(treatment, post).unique().iter_rows())
     missing_groups = sorted({(0, 0), (0, 1), (1, 0), (1, 1)} - groups)
     if missing_groups:

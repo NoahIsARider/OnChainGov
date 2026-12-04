@@ -130,6 +130,10 @@ def test_event_study_runs():
 @pytest.mark.parametrize(
     ("change", "error"),
     [
+        (lambda frame: frame.with_columns(
+            pl.when(pl.int_range(pl.len()) == 0).then(1 - pl.col("treated"))
+            .otherwise(pl.col("treated")).alias("treated")
+        ), "changes within 1 unit"),
         (lambda frame: frame.drop("post"), "missing required columns"),
         (lambda frame: pl.concat([frame, frame.head(1)]), "duplicate"),
         (lambda frame: frame.filter((pl.col("treated") == 0) | (pl.col("post") == 1)),
