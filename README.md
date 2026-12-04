@@ -31,9 +31,9 @@ onchaingov collect snapshot --space <space> --since 2024-01-01 --out data/raw
 # Compute indicators
 onchaingov indicators --data-dir data/raw --out data/indicators
 
-# Build a panel and run DID
-onchaingov panel --unit user --time week --out data/panels
-onchaingov did --panel data/panels/panel.parquet --treatment treated --outcome outcome_activity
+# Validate and estimate DID on the bundled reproduction panel
+onchaingov did --panel data/reproductions/jom2025/synthetic_panel.parquet --outcome creation --check-panel
+onchaingov did --panel data/reproductions/jom2025/synthetic_panel.parquet --outcome creation
 
 # Export an eligible-voter set for zero-knowledge ballots
 onchaingov zk eligibility --panel data/panels/panel.parquet \

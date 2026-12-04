@@ -124,3 +124,34 @@ def test_event_study_runs():
     assert len(result.coefficients) == len(result.relative_periods)
     p = result.pre_trends_pvalue()
     assert 0 <= p <= 1
+
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        (lambda frame: frame.drop("post"), "missing required columns"),
+        (lambda frame: pl.concat([frame, frame.head(1)]), "duplicate"),
+        (lambda frame: frame.filter((pl.col("treated") == 0) | (pl.col("post") == 1)),
+         "missing .* groups"),
+    ],
+)
+def test_did_panel_preflight_rejects_invalid_samples(tmp_path, capsys, change, error):
+    import re
+
+    from onchaingov.cli import main
+
+    path = tmp_path / "input.parquet"
+    change(make_panel()).write_parquet(path)
+    assert main(["did", "--panel", str(path), "--outcome", "outcome", "--check-panel"]) == 1
+    assert re.search(error, capsys.readouterr().err)
+
+
+def test_did_panel_preflight_accepts_sample(tmp_path, capsys):
+    from onchaingov.cli import main
+
+    panel = make_panel()
+    path = tmp_path / "input.parquet"
+    panel.write_parquet(path)
+    assert main(["did", "--panel", str(path), "--outcome", "outcome", "--check-panel"]) == 0
+    assert f"{panel.height} observations" in capsys.readouterr().out

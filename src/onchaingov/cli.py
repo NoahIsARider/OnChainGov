@@ -94,6 +94,7 @@ def _build_parser() -> argparse.ArgumentParser:
     did.add_argument("--post", default="post")
     did.add_argument("--unit-id", default="unit_id")
     did.add_argument("--time-col", default="period")
+    did.add_argument("--check-panel", action="store_true", help="validate the panel without fitting")
     did.set_defaults(func=_cmd_did)
 
     psm = sub.add_parser("psm-did", help="propensity-score-matched DID")
@@ -329,9 +330,17 @@ def _load_panel(args: argparse.Namespace):
 
 
 def _cmd_did(args: argparse.Namespace) -> int:
-    from onchaingov.causal import did_estimate
+    from onchaingov.causal.did import did_estimate, validate_did_panel
 
     df = _load_panel(args)
+    if args.check_panel:
+        validate_did_panel(
+            df, outcome=args.outcome, treatment=args.treatment, post=args.post,
+            unit_id=args.unit_id, time_col=args.time_col,
+        )
+        print(f"DID panel valid: {df.height} observations")
+        return 0
+
     result = did_estimate(
         df,
         outcome=args.outcome,

@@ -70,6 +70,46 @@ def _prep_panel(
     return treated, post_arr, y
 
 
+def validate_did_panel(
+    df: pl.DataFrame,
+    *,
+    outcome: str,
+    treatment: str = "treated",
+    post: str = "post",
+    unit_id: str = "unit_id",
+    time_col: str = "period",
+) -> None:
+    """Check the input for a two-group, pre/post DID without fitting a model."""
+    columns = [unit_id, time_col, treatment, post, outcome]
+    if len(set(columns)) != len(columns):
+        raise ValueError("DID panel roles must use distinct columns")
+    missing = sorted(set(columns) - set(df.columns))
+    if missing:
+        raise ValueError(f"panel missing required columns: {missing}")
+    if df.is_empty():
+        raise ValueError("DID panel is empty")
+
+    for column in columns:
+        if df[column].null_count():
+            raise ValueError(f"DID panel column {column!r} contains null values")
+    if df.select(unit_id, time_col).is_duplicated().any():
+        raise ValueError(f"DID panel contains duplicate ({unit_id}, {time_col}) rows")
+
+    for column in (treatment, post):
+        if not (df[column].dtype.is_numeric() or df[column].dtype == pl.Boolean):
+            raise ValueError(f"DID panel column {column!r} must contain numeric 0/1 or boolean values")
+        if not df[column].cast(pl.Float64).is_in([0.0, 1.0]).all():
+            raise ValueError(f"DID panel column {column!r} must contain only 0 or 1")
+
+    if not df[outcome].dtype.is_numeric() or not df[outcome].cast(pl.Float64).is_finite().all():
+        raise ValueError(f"DID outcome {outcome!r} must contain finite numeric values")
+
+    groups = set(df.select(treatment, post).unique().iter_rows())
+    missing_groups = sorted({(0, 0), (0, 1), (1, 0), (1, 1)} - groups)
+    if missing_groups:
+        raise ValueError(f"DID panel missing ({treatment}, {post}) groups: {missing_groups}")
+
+
 def did_estimate(
     df: pl.DataFrame,
     *,
