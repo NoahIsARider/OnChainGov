@@ -151,6 +151,13 @@ def _build_parser() -> argparse.ArgumentParser:
     dsp.add_argument("--csv", action="store_true", help="also write CSV copies")
     dsp.set_defaults(func=_cmd_dataset_publish)
 
+    sim = sub.add_parser("simulate-votes", help="compare mechanisms on Snapshot ballots")
+    sim.add_argument("--input", required=True, type=Path, help="one Snapshot raw Parquet file")
+    sim.add_argument("--cap", required=True, type=float, help="per-address voting weight cap")
+    sim.add_argument("--group", type=Path, help="optional text file with one voter address per line")
+    sim.add_argument("--out", required=True, type=Path, help="directory for CSV exports")
+    sim.set_defaults(func=_cmd_simulate_votes)
+
     # zk (verifiable governance)
     zkm = sub.add_parser("zk", help="verifiable governance (zero-knowledge ballots)")
     zk_sub = zkm.add_subparsers(dest="zk_command", required=True)
@@ -191,6 +198,25 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, RuntimeError, FileNotFoundError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+
+def _cmd_simulate_votes(args: argparse.Namespace) -> int:
+    import csv
+
+    from onchaingov.normalizers.schemas import load_raw_events
+    from onchaingov.simulator import OUTCOME_COLUMNS, simulate_snapshot
+
+    group = set(args.group.read_text(encoding="utf-8").splitlines()) if args.group else None
+    results, summary, audit = simulate_snapshot(load_raw_events(args.input), cap=args.cap, group=group)
+    args.out.mkdir(parents=True, exist_ok=True)
+    for name, rows in (("outcomes", results), ("summary", summary), ("proposals", audit)):
+        columns = OUTCOME_COLUMNS if name == "outcomes" else list(rows[0])
+        with (args.out / f"{name}.csv").open("w", encoding="utf-8", newline="") as output:
+            writer = csv.DictWriter(output, fieldnames=columns)
+            writer.writeheader()
+            writer.writerows(rows)
+    print(f"simulated {summary[0]['proposals']} of {len(audit)} proposals -> {args.out}")
+    return 0
 
 
 def _cmd_collect_snapshot(args: argparse.Namespace) -> int:

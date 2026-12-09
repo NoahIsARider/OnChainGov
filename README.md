@@ -70,3 +70,30 @@ once a delegate cap is applied. See [`reports/tally-modes.md`](zk/reports/tally-
 ## License
 
 MIT
+
+### Replay Snapshot votes under alternative rules
+
+```bash
+onchaingov simulate-votes --input data/raw/snapshot_ens.eth.parquet \
+  --cap 10000 --out /tmp/ens-counterfactuals
+```
+
+The simulator holds ballots fixed and compares recorded voting power, one
+address per vote, square-root weighting (a quadratic-cost proxy), and
+recorded voting power capped per address. The cap applies to the observed
+weight, which may already include delegation. The one-address rule uses
+addresses as the observable unit.
+
+- `outcomes.csv` gives choice totals, the plurality winner, voting-weight
+  HHI, and the outcome change relative to recorded voting power.
+- `summary.csv` gives the share of proposals whose outcome changes under each
+  rule. A transition into or out of a tie counts as a change.
+- `proposals.csv` records coverage and exclusions. The simulator uses closed
+  basic or single-choice proposals with complete ballots. Repeat votes use
+  the latest record by timestamp, with event ID breaking timestamp ties.
+
+Pass `--group addresses.txt` with one address per line to calculate the
+group's share of voting weight and whether removing its ballots changes the
+outcome. This replay estimates plurality under fixed participation and
+choices. Quorum, strategic responses, and changes in turnout are outside
+the model.
