@@ -1,0 +1,9 @@
+{
+  "input": "raw/snapshot_ens.eth.parquet",
+  "windows": [
+    {"name": "june", "start": "2026-06-01", "end": "2026-07-01"},
+    {"name": "june-july", "start": "2026-06-01", "end": "2026-08-01"}
+  ],
+  "caps": [10000, 50000],
+  "min_ballots": [1, 70]
+}
