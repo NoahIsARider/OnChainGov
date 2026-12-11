@@ -32,7 +32,8 @@ def _winner(totals):
     return winners[0] if largest > 0 and len(winners) == 1 else None
 
 
-def simulate_snapshot(events: pl.DataFrame, *, cap: float, group: set[str] | None = None):
+def simulate_snapshot(events: pl.DataFrame, *, cap: float, group: set[str] | None = None,
+                      start: float | None = None, end: float | None = None, min_ballots: int = 1):
     """Return mechanism scores and a proposal audit from normalized Snapshot events."""
     if not isfinite(cap) or cap <= 0:
         raise ValueError("cap must be finite and positive")
@@ -67,7 +68,12 @@ def simulate_snapshot(events: pl.DataFrame, *, cap: float, group: set[str] | Non
         ballots = votes.get(proposal_id, {})
         choices = proposal.get("choices")
         reason = None
-        if proposal.get("state") != "closed":
+        closed_at = proposal.get("end")
+        if (start is not None or end is not None) and type(closed_at) not in (int, float):
+            reason = "missing_close_time"
+        elif (start is not None and closed_at < start) or (end is not None and closed_at >= end):
+            reason = "outside_window"
+        elif proposal.get("state") != "closed":
             reason = "not_closed"
         elif proposal.get("type") not in {"single-choice", "basic"}:
             reason = "unsupported_ballot_type"
@@ -77,6 +83,9 @@ def simulate_snapshot(events: pl.DataFrame, *, cap: float, group: set[str] | Non
             reason = "no_ballots"
         elif type(proposal.get("votes")) is not int or proposal["votes"] != len(ballots):
             reason = "ballot_count_mismatch"
+
+        elif len(ballots) < min_ballots:
+            reason = "below_minimum_ballots"
 
         validated = []
         if reason is None:

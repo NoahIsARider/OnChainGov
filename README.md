@@ -97,3 +97,9 @@ group's share of voting weight and whether removing its ballots changes the
 outcome. This replay estimates plurality under fixed participation and
 choices. Quorum, strategic responses, and changes in turnout are outside
 the model.
+
+Run `onchaingov governance-study data/ens-study.json --out /tmp/ens-study`
+to compare date windows, minimum turnout and weight caps. Windows select
+proposals by UTC closing date (inclusive start, exclusive end).
+`manifest.json` records the configuration and Parquet SHA-256.
+`proposals.csv` records coverage and exclusions for each condition.

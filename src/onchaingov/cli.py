@@ -158,6 +158,11 @@ def _build_parser() -> argparse.ArgumentParser:
     sim.add_argument("--out", required=True, type=Path, help="directory for CSV exports")
     sim.set_defaults(func=_cmd_simulate_votes)
 
+    study = sub.add_parser("governance-study", help="reproduce a configured Snapshot sensitivity study")
+    study.add_argument("config", type=Path)
+    study.add_argument("--out", required=True, type=Path)
+    study.set_defaults(func=_cmd_governance_study)
+
     # zk (verifiable governance)
     zkm = sub.add_parser("zk", help="verifiable governance (zero-knowledge ballots)")
     zk_sub = zkm.add_subparsers(dest="zk_command", required=True)
@@ -198,6 +203,14 @@ def main(argv: list[str] | None = None) -> int:
     except (ValueError, RuntimeError, FileNotFoundError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+
+def _cmd_governance_study(args: argparse.Namespace) -> int:
+    from onchaingov.governance_study import run_study
+
+    run_study(args.config, args.out)
+    print(f"governance study -> {args.out}")
+    return 0
 
 
 def _cmd_simulate_votes(args: argparse.Namespace) -> int:
